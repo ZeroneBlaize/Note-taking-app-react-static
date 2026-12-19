@@ -1,10 +1,12 @@
-const react = require("react");
+import React from "react";
+
 function Footer() {
-  const CrntYear = new Date().getFullYear();
+  const currentYear = new Date().getFullYear();
   return (
-    <footer>
-      <p>Copywrite @{CrntYear}</p>
+    <footer className="footer">
+      <p>Copyright © {currentYear}</p>
     </footer>
   );
 }
+
 export default Footer;
