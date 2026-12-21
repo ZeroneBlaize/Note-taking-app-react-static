@@ -6,6 +6,7 @@ import {
   handleSmartTab,
 } from './editorHelpers';
 import { decryptPayload, encryptPayload, mergeNotes } from './gistSync';
+import { buildMailtoBackupUrl } from './shareExport';
 import type { NoteItem } from '../types';
 
 describe('editorHelpers', () => {
@@ -83,5 +84,26 @@ describe('gistSync', () => {
     expect(decrypted).toBe(secret);
 
     await expect(decryptPayload(encrypted, 'wrong passphrase')).rejects.toThrow(/Wrong passphrase/);
+  });
+});
+
+describe('shareExport', () => {
+  it('builds safe mailto URLs and truncates oversized bodies cleanly', () => {
+    const short = buildMailtoBackupUrl({
+      recipient: 'zeroneblaize+github@gmail.com',
+      subject: 'Folio Note: Test',
+      body: 'Hello **world**',
+    });
+    expect(short.truncated).toBe(false);
+    expect(short.url).toContain('mailto:zeroneblaize%2Bgithub%40gmail.com');
+    expect(short.url).toContain('subject=Folio%20Note%3A%20Test');
+
+    const long = buildMailtoBackupUrl({
+      recipient: '',
+      subject: 'Huge Backup',
+      body: 'x'.repeat(2500),
+    });
+    expect(long.truncated).toBe(true);
+    expect(long.url).toContain('Truncated%20for%20email%20URL%20limit');
   });
 });

@@ -1363,6 +1363,7 @@ dialog.sync-dialog::backdrop {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 12px;
   padding: 16px 18px 12px;
   border-bottom: 1px solid var(--line);
 }
@@ -1370,6 +1371,30 @@ dialog.sync-dialog::backdrop {
 .sync-header h2 {
   margin: 0;
   font-size: 1.2rem;
+}
+
+.sync-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sync-tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 8px 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sync-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .sync-body {

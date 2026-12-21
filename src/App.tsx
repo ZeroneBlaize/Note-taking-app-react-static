@@ -708,6 +708,7 @@ export default function App() {
         storageEngine={storageEngine}
         folderName={folderHandle?.name ?? null}
         notes={notes}
+        selectedNote={selectedNote}
         onClose={() => setSyncOpen(false)}
         onReplaceNotes={replaceNotes}
         onConnectFolder={handleConnectFolder}
