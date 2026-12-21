@@ -247,8 +247,9 @@ export default function App() {
         folder: tpl.folder,
         kind: tpl.id === 'daily' ? 'daily' : 'note',
       });
+      showToast(`Created new ${tpl.label} note`);
     },
-    [createNote],
+    [createNote, showToast],
   );
 
   const updateNote = useCallback(
@@ -541,6 +542,7 @@ export default function App() {
               onOpenWikiLink={openWikiLink}
               onSelectNote={selectNote}
               onSelectTag={selectTag}
+              onCreateFromTemplate={createFromTemplate}
               onBackMobile={() => setMobileEditorOpen(false)}
             />
           ) : (

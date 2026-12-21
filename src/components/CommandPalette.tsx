@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { TEMPLATES } from '../lib/notesUtils';
+import { getTemplates } from '../lib/notesUtils';
 import type { NavView, NoteItem, NoteTemplate, ThemeMode } from '../types';
 
 interface CommandItem {
@@ -65,7 +65,7 @@ export function CommandPalette({
       { id: 'act-exp-json', group: 'Actions', label: 'Export All Notes as JSON', hint: '.json', run: onExportAllJson },
     ];
 
-    const templates: CommandItem[] = TEMPLATES.map((tpl) => ({
+    const templates: CommandItem[] = getTemplates().map((tpl) => ({
       id: `tpl-${tpl.id}`,
       group: 'Templates',
       label: `New from template: ${tpl.label}`,

@@ -33,73 +33,78 @@ export function formatDailyTemplate(dateStr: string): string {
   ].join('\n');
 }
 
-export const TEMPLATES: readonly NoteTemplate[] = [
-  {
-    id: 'daily',
-    label: 'Daily Log',
-    folder: 'Personal',
-    title: getDailyNoteDate(),
-    body: formatDailyTemplate(getDailyNoteDate()),
-  },
-  {
-    id: 'meeting',
-    label: 'Meeting Notes',
-    folder: 'Work',
-    title: `Meeting — ${getDailyNoteDate()}`,
-    body: [
-      '## Context',
-      '- Attendees: ',
-      '- Goal: ',
-      '',
-      '## Key Decisions',
-      '- ',
-      '',
-      '## Action Items',
-      '- [ ] Owner — next step',
-      '',
-      '#meeting',
-    ].join('\n'),
-  },
-  {
-    id: 'research',
-    label: 'Research Note',
-    folder: 'Research',
-    title: 'Research Summary',
-    body: [
-      '## Question',
-      'What problem or paper is this note answering?',
-      '',
-      '## Findings',
-      '- Key result or equation',
-      '- Dataset / assumption to double-check',
-      '',
-      '## Follow-ups',
-      '- [ ] Verify citation and source URL',
-      '- [ ] Link related note via [[Field Reading Checklist]]',
-      '',
-      '#research',
-    ].join('\n'),
-  },
-  {
-    id: 'weekly',
-    label: 'Weekly Review',
-    folder: 'Ideas',
-    title: `Weekly Review — ${getDailyNoteDate()}`,
-    body: [
-      '## Wins',
-      '- ',
-      '',
-      '## Open Loops',
-      '- [ ] Review unchecked tasks in Open Tasks',
-      '- [ ] Archive stale notes or clear Trash',
-      '',
-      '## Next Week Focus',
-      '- ',
-      '',
-      '#review',
-    ].join('\n'),
-  },
-];
+export function getTemplates(now: Date = new Date()): NoteTemplate[] {
+  const dateStr = getDailyNoteDate(now);
+  return [
+    {
+      id: 'daily',
+      label: 'Daily Log',
+      folder: 'Personal',
+      title: dateStr,
+      body: formatDailyTemplate(dateStr),
+    },
+    {
+      id: 'meeting',
+      label: 'Meeting Notes',
+      folder: 'Work',
+      title: `Meeting — ${dateStr}`,
+      body: [
+        '## Context',
+        '- Attendees: ',
+        '- Goal: ',
+        '',
+        '## Key Decisions',
+        '- ',
+        '',
+        '## Action Items',
+        '- [ ] Owner — next step',
+        '',
+        '#meeting',
+      ].join('\n'),
+    },
+    {
+      id: 'research',
+      label: 'Research Note',
+      folder: 'Research',
+      title: 'Research Summary',
+      body: [
+        '## Question',
+        'What problem or paper is this note answering?',
+        '',
+        '## Findings',
+        '- Key result or equation',
+        '- Dataset / assumption to double-check',
+        '',
+        '## Follow-ups',
+        '- [ ] Verify citation and source URL',
+        '- [ ] Link related note via [[Field Reading Checklist]]',
+        '',
+        '#research',
+      ].join('\n'),
+    },
+    {
+      id: 'weekly',
+      label: 'Weekly Review',
+      folder: 'Ideas',
+      title: `Weekly Review — ${dateStr}`,
+      body: [
+        '## Wins',
+        '- ',
+        '',
+        '## Open Loops',
+        '- [ ] Review unchecked tasks in Open Tasks',
+        '- [ ] Archive stale notes or clear Trash',
+        '',
+        '## Next Week Focus',
+        '- ',
+        '',
+        '#review',
+      ].join('\n'),
+    },
+  ];
+}
+
+export const TEMPLATES: readonly NoteTemplate[] = getTemplates();
 
 export const DEFAULT_NOTES: NoteItem[] = [
   {

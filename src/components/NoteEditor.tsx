@@ -1,13 +1,13 @@
 import { useMemo, useRef } from 'react';
 import {
   FOLDERS,
-  TEMPLATES,
+  getTemplates,
   computeNoteStats,
   extractTags,
   extractWikiLinks,
   formatRelativeTime,
 } from '../lib/notesUtils';
-import type { EditorMode, NoteFolder, NoteItem } from '../types';
+import type { EditorMode, NoteFolder, NoteItem, NoteTemplate } from '../types';
 import { SafeMarkdown } from './SafeMarkdown';
 
 interface NoteEditorProps {
@@ -23,6 +23,7 @@ interface NoteEditorProps {
   onOpenWikiLink: (target: string) => void;
   onSelectNote: (id: string) => void;
   onSelectTag: (tag: string) => void;
+  onCreateFromTemplate: (template: NoteTemplate) => void;
   onBackMobile: () => void;
 }
 
@@ -50,9 +51,11 @@ export function NoteEditor({
   onOpenWikiLink,
   onSelectNote,
   onSelectTag,
+  onCreateFromTemplate,
   onBackMobile,
 }: NoteEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const templates = useMemo(() => getTemplates(), []);
 
   const stats = useMemo(() => computeNoteStats(note.body), [note.body]);
   const noteTags = useMemo(() => extractTags(`${note.title}\n${note.body}`), [note.title, note.body]);
@@ -77,13 +80,17 @@ export function NoteEditor({
   }
 
   function applyTemplate(templateId: string) {
-    const tpl = TEMPLATES.find((t) => t.id === templateId);
+    const tpl = getTemplates().find((t) => t.id === templateId);
     if (!tpl) return;
-    const sep = note.body.trim() ? '\n\n' : '';
-    onUpdate(note.id, {
-      body: `${note.body.trimEnd()}${sep}${tpl.body}`,
-      folder: note.body.trim() ? note.folder : tpl.folder,
-    });
+    if (!note.title.trim() && !note.body.trim()) {
+      onUpdate(note.id, {
+        title: tpl.title,
+        body: tpl.body,
+        folder: tpl.folder,
+      });
+      return;
+    }
+    onCreateFromTemplate(tpl);
   }
 
   return (
@@ -121,15 +128,15 @@ export function NoteEditor({
         <div className="editor-topbar-right">
           <select
             className="editor-select"
-            aria-label="Insert template"
+            aria-label="New note from template"
             value=""
             onChange={(e) => {
               if (e.target.value) applyTemplate(e.target.value);
               e.target.value = '';
             }}
           >
-            <option value="">Template…</option>
-            {TEMPLATES.map((t) => (
+            <option value="">+ Template…</option>
+            {templates.map((t) => (
               <option key={t.id} value={t.id}>{t.label}</option>
             ))}
           </select>
