@@ -33,6 +33,18 @@ People leave Notion for speed and plain-text ownership, and leave plugin-heavy t
 | `Ctrl+Alt+N` / `Cmd+Alt+N` | Create a new blank note |
 | `↑` / `↓` / `Enter` / `Esc` | Navigate, run, or close the Command Palette |
 
+## Enable Zero-Config Email Sync (Free Firebase Spark Tier)
+1. Create a free Firebase project at [console.firebase.google.com](https://console.firebase.google.com/), enable **Authentication → Email/Password**, and create a **Cloud Firestore** database.
+2. Deploy the hardened rules included in [`firestore.rules`](firestore.rules) (configured via [`firebase.json`](firebase.json)):
+   ```bash
+   npx -y firebase-tools@latest login
+   npx -y firebase-tools@latest deploy --only firestore:rules --project <YOUR_PROJECT_ID>
+   ```
+3. In GitHub **Settings → Secrets and variables → Actions → Variables**, add:
+   - `VITE_FIREBASE_API_KEY` (your Firebase Web API key; restrict HTTP referrers to `zeroneblaize.github.io/*` in Google Cloud Console)
+   - `VITE_FIREBASE_PROJECT_ID` (your Firebase project ID)
+4. Re-run `Deploy GitHub Pages` — visitors will now see a direct Email + Password sign-in with no API key fields required. See [`.env.example`](.env.example) for local dev.
+
 ## Quickstart
 
 ```bash

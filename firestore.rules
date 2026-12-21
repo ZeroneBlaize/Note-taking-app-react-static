@@ -1,0 +1,97 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structure
+// used by Folio Notes (src/lib/firebaseSync.ts via Firestore REST API):
+//
+// Path: /users/{userId}/vault/notes
+// Document ID: notes (fixed single document per user; no parent /users/{userId} doc)
+// Access Pattern: Single-document GET, PATCH (create/update), and optional owner DELETE
+// Fields:
+//   - payload: string (required, 1..950000 chars)
+//       JSON array of notes OR AES-256-GCM encrypted JSON envelope (folio-enc-v1).
+//       Capped below Firestore's 1 MiB document size limit to reduce DoS/storage abuse.
+//       Note: CEL string.size() counts characters; Firestore enforces the 1 MiB byte limit.
+//   - encrypted: bool (required)
+//       Whether `payload` is client-side encrypted with AES-256-GCM.
+//   - updatedAt: int (required, > 0 and <= server time + 24h)
+//       Positive Unix millisecond timestamp produced by the client at sync time.
+//
+// Note on Ownership:
+//   Ownership is encoded in the path segment `{userId}` and verified against
+//   `request.auth.uid`. No `uid` field is stored in the document body, and
+//   extra fields are strictly rejected.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped to `{userId}`
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that all required fields exist on the resulting document
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate that no extraneous/unexpected fields exist on the resulting document
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validator (MUST be invoked on both create and update)
+    // ===============================================================
+
+    // Validate the exact schema, types, and bounds for /users/{userId}/vault/notes
+    function isValidNotesVault(data) {
+      let allowedFields = ['payload', 'encrypted', 'updatedAt'];
+      return hasRequiredFields(data, allowedFields) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        data.payload is string &&
+        data.payload.size() > 0 &&
+        data.payload.size() <= 950000 &&
+        data.encrypted is bool &&
+        data.updatedAt is int &&
+        data.updatedAt > 0 &&
+        data.updatedAt <= request.time.toMillis() + 86400000;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Per-user notes vault document (single document per user)
+    match /users/{userId}/vault/notes {
+      // Only the authenticated owner may read their own vault
+      allow read: if isOwner(userId);
+
+      // Only the authenticated owner may create or update, with full schema validation
+      allow create: if isOwner(userId) && isValidNotesVault(request.resource.data);
+      allow update: if isOwner(userId) && isValidNotesVault(request.resource.data);
+
+      // Allow the authenticated owner to erase their own cloud backup
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths and operations
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
