@@ -19,6 +19,7 @@ interface CommandPaletteProps {
   onNewNote: () => void;
   onCreateFromTemplate: (template: NoteTemplate) => void;
   onOpenDaily: () => void;
+  onOpenSync: () => void;
   onSelectView: (view: NavView) => void;
   onCycleTheme: () => void;
   onExportAllMd: () => void;
@@ -34,6 +35,7 @@ export function CommandPalette({
   onNewNote,
   onCreateFromTemplate,
   onOpenDaily,
+  onOpenSync,
   onSelectView,
   onCycleTheme,
   onExportAllMd,
@@ -94,6 +96,7 @@ export function CommandPalette({
       { id: 'act-new', group: 'Actions', label: 'New Blank Note', hint: 'Create', run: onNewNote },
       { id: 'act-tasks', group: 'Actions', label: 'Open Tasks Inbox', hint: 'View', run: () => onSelectView('tasks') },
       { id: 'act-trash', group: 'Actions', label: 'Open Trash', hint: 'View', run: () => onSelectView('trash') },
+      { id: 'act-sync', group: 'Actions', label: 'Open Storage & Sync (Folder / Gist)', hint: 'Data', run: onOpenSync },
       { id: 'act-theme', group: 'Actions', label: `Switch Theme (current: ${theme})`, hint: 'Appearance', run: onCycleTheme },
       { id: 'act-exp-md', group: 'Actions', label: 'Export All Notes as Markdown', hint: '.md', run: onExportAllMd },
       { id: 'act-exp-json', group: 'Actions', label: 'Export All Notes as JSON', hint: '.json', run: onExportAllJson },
@@ -125,6 +128,7 @@ export function CommandPalette({
     search,
     theme,
     onOpenDaily,
+    onOpenSync,
     onNewNote,
     onSelectView,
     onCycleTheme,

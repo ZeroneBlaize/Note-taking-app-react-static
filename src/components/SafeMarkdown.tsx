@@ -191,9 +191,10 @@ export function SafeMarkdown({
       continue;
     }
 
-    const taskMatch = /^[-*]\s+\[([ xX])\]\s+(.*)$/.exec(trimmed);
+    const taskMatch = /^[-*]\s+\[([ xX])\](?:\s+(.*))?$/.exec(trimmed);
     if (taskMatch) {
       const checked = taskMatch[1].toLowerCase() === 'x';
+      const taskText = taskMatch[2] ?? '';
       const lineIdx = i;
       blocks.push(
         <label key={`task-${i}`} className={`md-task${checked ? ' done' : ''}`}>
@@ -203,7 +204,7 @@ export function SafeMarkdown({
             disabled={!onToggleTask}
             onChange={() => onToggleTask?.(lineIdx)}
           />
-          <span>{renderInline(taskMatch[2], inlineOpts)}</span>
+          <span>{renderInline(taskText, inlineOpts)}</span>
         </label>,
       );
       continue;

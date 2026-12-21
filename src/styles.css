@@ -1268,6 +1268,212 @@ dialog.palette::backdrop {
   }
 }
 
+.editor-write-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.ac-popup {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  max-width: 360px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+  z-index: 20;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ac-head {
+  padding: 4px 10px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ac-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  padding: 7px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ac-item.selected,
+.ac-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sync-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+dialog.sync-dialog {
+  width: min(600px, 94vw);
+  max-height: 86dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+dialog.sync-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.sync-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.sync-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.44);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.sync-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sync-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.sync-body {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sync-card {
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sync-card h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+.sync-desc,
+.sync-hint {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+dialog.sync-dialog code {
+  background: var(--code-bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+.sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sync-field input {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.sync-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.sync-check input {
+  accent-color: var(--accent);
+}
+
+.saved-chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sync-ok {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
+  border: 1px solid color-mix(in srgb, #16a34a 35%, transparent);
+  font-size: 0.83rem;
+}
+
 @media (max-width: 600px) {
   .task-row {
     flex-direction: column;
@@ -1276,5 +1482,9 @@ dialog.palette::backdrop {
 
   .task-row .backlink-chip {
     margin-left: 26px;
+  }
+
+  .sync-field input {
+    font-size: 16px;
   }
 }

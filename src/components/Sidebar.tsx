@@ -12,11 +12,13 @@ interface SidebarProps {
   trashCount: number;
   tags: Array<{ tag: string; count: number }>;
   theme: ThemeMode;
+  storageLabel: string;
   onSelectView: (view: NavView) => void;
   onSelectTag: (tag: string) => void;
   onNewNote: () => void;
   onOpenDaily: () => void;
   onOpenPalette: () => void;
+  onOpenSync: () => void;
   onImportFiles: (files: FileList | null) => void;
   onExportAllMd: () => void;
   onExportAllJson: () => void;
@@ -34,11 +36,13 @@ export function Sidebar({
   trashCount,
   tags,
   theme,
+  storageLabel,
   onSelectView,
   onSelectTag,
   onNewNote,
   onOpenDaily,
   onOpenPalette,
+  onOpenSync,
   onImportFiles,
   onExportAllMd,
   onExportAllJson,
@@ -157,6 +161,10 @@ export function Sidebar({
       )}
 
       <div className="sidebar-footer">
+        <button type="button" className="btn full sync-trigger" onClick={() => { onOpenSync(); onCloseMobile(); }}>
+          <span>Storage &amp; Sync</span>
+          <span className="nav-count">{storageLabel}</span>
+        </button>
         <input
           ref={fileRef}
           type="file"

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { NoteEditor } from './components/NoteEditor';
 import { Sidebar } from './components/Sidebar';
+import { SyncDialog } from './components/SyncDialog';
 import { TaskInbox } from './components/TaskInbox';
 import { TrashView } from './components/TrashView';
+import { mergeNotes } from './lib/gistSync';
 import {
   DEFAULT_NOTES,
   FOLDERS,
@@ -24,6 +26,16 @@ import {
   slugify,
   toggleTaskLine,
 } from './lib/notesUtils';
+import {
+  getSavedFolderHandle,
+  loadNotesFromStorage,
+  pickLocalFolder,
+  readNotesFromFolder,
+  saveFolderHandle,
+  saveNotesToStorage,
+  writeNotesToFolder,
+  type LocalFolderHandle,
+} from './lib/storage';
 import type { EditorMode, NavView, NoteFolder, NoteItem, NoteTemplate, ThemeMode } from './types';
 
 const STORAGE_KEY = 'folio.notes.v2';
@@ -83,6 +95,10 @@ function snippetOf(body: string): string {
 
 export default function App() {
   const [notes, setNotes] = useState<NoteItem[]>(loadInitialNotes);
+  const [hydrated, setHydrated] = useState(false);
+  const [storageEngine, setStorageEngine] = useState<'indexeddb' | 'localstorage'>('localstorage');
+  const [folderHandle, setFolderHandle] = useState<LocalFolderHandle | null>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
   const [activeView, setActiveView] = useState<NavView>('all');
   const [activeTag, setActiveTag] = useState('');
   const [query, setQuery] = useState('');
@@ -98,16 +114,41 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null);
   const [error, setError] = useState('');
 
+  // Hydrate from IndexedDB (migrating legacy localStorage automatically) + restore saved folder handle
   useEffect(() => {
+    let active = true;
+    void (async () => {
+      const [{ notes: loaded, engine }, savedHandle] = await Promise.all([
+        loadNotesFromStorage(),
+        getSavedFolderHandle(),
+      ]);
+      if (!active) return;
+      setNotes(loaded);
+      setStorageEngine(engine);
+      setFolderHandle(savedHandle);
+      setSelectedId((prev) =>
+        prev && loaded.some((n) => !n.trashedAt && n.id === prev)
+          ? prev
+          : (loaded.find((n) => !n.trashedAt)?.id ?? null),
+      );
+      setHydrated(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
     const timer = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-      } catch {
-        setError('Could not save to browser storage (quota full). Export a backup.');
-      }
-    }, 150);
+      void saveNotesToStorage(notes)
+        .then((eng) => setStorageEngine(eng))
+        .catch(() => {
+          setError('Could not save notes locally (storage full). Export a backup.');
+        });
+    }, 180);
     return () => window.clearTimeout(timer);
-  }, [notes]);
+  }, [notes, hydrated]);
 
   useEffect(() => {
     try {
@@ -179,6 +220,16 @@ export default function App() {
     () => new Set(activeNotes.map((n) => n.title.trim().toLowerCase()).filter(Boolean)),
     [activeNotes],
   );
+  const allTitleNames = useMemo(
+    () => [...new Set(activeNotes.map((n) => n.title.trim()).filter(Boolean))],
+    [activeNotes],
+  );
+  const allTagNames = useMemo(() => allTags.map((t) => t.tag), [allTags]);
+  const storageLabel = folderHandle
+    ? `Folder: ${folderHandle.name}`
+    : storageEngine === 'indexeddb'
+      ? 'IndexedDB'
+      : 'localStorage';
 
   const activeFolderFilter: NoteFolder | 'All' = FOLDERS.includes(activeView as NoteFolder)
     ? (activeView as NoteFolder)
@@ -419,6 +470,46 @@ export default function App() {
     downloadFile(`${slugify(note.title)}.md`, exportSingleNoteMarkdown(note), 'text/markdown');
   }, []);
 
+  const replaceNotes = useCallback((next: NoteItem[], toastText: string) => {
+    setNotes(next);
+    setSelectedId((prev) =>
+      prev && next.some((n) => !n.trashedAt && n.id === prev)
+        ? prev
+        : (next.find((n) => !n.trashedAt)?.id ?? null),
+    );
+    showToast(toastText);
+  }, [showToast]);
+
+  const handleConnectFolder = useCallback(async () => {
+    const handle = await pickLocalFolder();
+    setFolderHandle(handle);
+    const written = await writeNotesToFolder(handle, notes);
+    showToast(`Linked folder "${handle.name}" (${written} .md written)`);
+  }, [notes, showToast]);
+
+  const handleSyncToFolder = useCallback(async () => {
+    if (!folderHandle) return;
+    const written = await writeNotesToFolder(folderHandle, notes);
+    showToast(`Wrote ${written} .md file${written === 1 ? '' : 's'} to ${folderHandle.name}`);
+  }, [folderHandle, notes, showToast]);
+
+  const handleLoadFromFolder = useCallback(async () => {
+    if (!folderHandle) return;
+    const fromDisk = await readNotesFromFolder(folderHandle);
+    if (fromDisk.length === 0) {
+      showToast('No .md files found in selected folder');
+      return;
+    }
+    const merged = mergeNotes(notes, fromDisk);
+    replaceNotes(merged, `Loaded ${fromDisk.length} .md file${fromDisk.length === 1 ? '' : 's'} from ${folderHandle.name}`);
+  }, [folderHandle, notes, replaceNotes, showToast]);
+
+  const handleDisconnectFolder = useCallback(async () => {
+    await saveFolderHandle(null);
+    setFolderHandle(null);
+    showToast('Disconnected local folder (notes remain in IndexedDB)');
+  }, [showToast]);
+
   const isSpecialView = activeView === 'tasks' || activeView === 'trash';
 
   return (
@@ -437,11 +528,13 @@ export default function App() {
         trashCount={trashedNotes.length}
         tags={allTags}
         theme={theme}
+        storageLabel={storageLabel}
         onSelectView={selectView}
         onSelectTag={selectTag}
         onNewNote={() => createNote()}
         onOpenDaily={openOrCreateDaily}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenSync={() => setSyncOpen(true)}
         onImportFiles={handleImportFiles}
         onExportAllMd={exportAllMd}
         onExportAllJson={exportAllJson}
@@ -552,6 +645,9 @@ export default function App() {
               mode={editorMode}
               backlinks={backlinks}
               resolvedTitles={resolvedTitles}
+              allTitles={allTitleNames}
+              allTags={allTagNames}
+              storageLabel={storageLabel}
               onChangeMode={setEditorMode}
               onUpdate={updateNote}
               onToggleTask={toggleTask}
@@ -600,8 +696,24 @@ export default function App() {
         onNewNote={() => createNote()}
         onCreateFromTemplate={createFromTemplate}
         onOpenDaily={openOrCreateDaily}
+        onOpenSync={() => setSyncOpen(true)}
         onSelectView={selectView}
         onCycleTheme={cycleTheme}
+        onExportAllMd={exportAllMd}
+        onExportAllJson={exportAllJson}
+      />
+
+      <SyncDialog
+        open={syncOpen}
+        storageEngine={storageEngine}
+        folderName={folderHandle?.name ?? null}
+        notes={notes}
+        onClose={() => setSyncOpen(false)}
+        onReplaceNotes={replaceNotes}
+        onConnectFolder={handleConnectFolder}
+        onSyncToFolder={handleSyncToFolder}
+        onLoadFromFolder={handleLoadFromFolder}
+        onDisconnectFolder={handleDisconnectFolder}
         onExportAllMd={exportAllMd}
         onExportAllJson={exportAllJson}
       />

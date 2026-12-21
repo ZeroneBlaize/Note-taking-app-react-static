@@ -18,7 +18,10 @@ People leave Notion for speed and plain-text ownership, and leave plugin-heavy t
 - **Split / Write / Preview Editor** — auto-saves to browser `localStorage`, live word/char/read-time stats, formatting strip, and System / Light / Dark theme.
 - **Safe Markdown Renderer (zero `dangerouslySetInnerHTML`)** — pure React JSX supporting `#`/`##`/`###` headings, blockquotes, fenced code blocks, numbered & bullet lists, interactive tasks, `**bold**`, `*italic*`, `` `code` ``, `[[wikilinks]]`, `#tags`, and `http`/`https`/`mailto`-validated links.
 - **True `.md` Ownership & Recoverable Trash** — import `.md`, `.txt`, or `.json` files (with YAML frontmatter parsing and 2 MB cap), download individual notes as `.md` with Obsidian/Logseq-compatible frontmatter, export full JSON/Markdown backups, and recover deleted notes from **Trash**.
-- **Installable Offline PWA** — includes `manifest.webmanifest` and a lightweight relative-scope service worker for GitHub Pages subpath hosting.
+- **IndexedDB + Real Local Folder Sync** — automatically migrates from `localStorage` to **IndexedDB** (removing the ~5 MB cap), and on Chrome/Edge lets you link a real disk folder (**Open Local Folder**) to read/write plain `.md` files with YAML frontmatter compatible with Obsidian, Logseq, and VS Code.
+- **Smart Markdown Editor** — `Enter` continues `- [ ]`, `- `, `* `, `1. `, and `> ` lists (exits cleanly on an empty item), `Tab` / `Shift+Tab` indents/outdents, `Ctrl/Cmd+B/I/E` formats selection, and typing `[[` or `#` opens keyboard-navigable note-link and tag autocomplete.
+- **Optional Encrypted GitHub Gist Sync** — sync across desktop and mobile free using your own `gist`-scoped GitHub token directly from the browser (`api.github.com`), with optional client-side **PBKDF2 + AES-256-GCM** passphrase encryption and timestamp-based merge.
+- **Installable Offline PWA & Mobile-First UX** — 4-item mobile bottom navigation bar (`Notes`, `Today`, `Tasks`, `Jump`), native modal `<dialog>` palette, `100dvh` + safe-area insets, `44px` touch targets, and network-first HTML caching (`sw.js`).
 
 ## Keyboard Shortcuts
 | Shortcut | Action |
