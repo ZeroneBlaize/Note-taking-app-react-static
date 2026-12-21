@@ -1,20 +1,35 @@
 {
-  "name": "note-taking-app",
+  "name": "folio-notes",
   "version": "2.0.0",
   "private": true,
-  "description": "Fast React + Vite note-taking app with search, pin, edit, delete, and localStorage persistence",
+  "description": "Local-first TypeScript note workspace with folders, safe Markdown preview, undo delete, and JSON/MD export",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run check:licenses && npm test && npm run build"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.7"
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.16",
+    "globals": "^15.14.0",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vite": "^6.0.7",
+    "vitest": "^3.2.7"
   }
 }

@@ -9,15 +9,19 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '22'
       - run: |
-          npm install
-          npm run build
+          npm ci
+          npm run verify
+      - name: Check for leaked secrets or raw personal email
+        run: |
+          ! grep -rnE "(ghp_|github_pat_|AKIA|AIza|sk-[A-Za-z0-9]{20,}|sahildeshpande1098|iitbbs\.ac\.in|dangerouslySetInnerHTML)" src scripts index.html README.md

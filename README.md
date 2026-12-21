@@ -1,12 +1,14 @@
-# Notes App (React + Vite)
+# Folio Notes — Local-First Markdown Workspace
 
-Clean, responsive note-taking web app upgraded from a 2023 CodeSandbox static template (`react-scripts@4`) to **React 18 + Vite 6**.
+Clean, local-first **TypeScript + React 18 + Vite 6** note workspace with folders, safe Markdown preview, undo delete, keyboard search, and validated JSON/Markdown import-export.
 
-## What Was Fixed & Added
-- Migrated off broken `react-scripts@4.0.0` to **Vite 6** (builds cleanly on Node 20/22/24 LTS).
-- Removed mixed CommonJS `require("react")` calls inside ES modules.
-- Fixed `"Copywrite"` typo in footer.
-- Added full **create, edit, pin, search, delete**, and **`localStorage` persistence**.
+![Folio Notes desktop preview](docs/screenshots/desktop.png)
+
+## Features
+- **Safe Markdown Preview:** Renders headings, bullets, bold text, and inline code via pure React JSX (`src/components/SafeMarkdown.tsx`) with zero `dangerouslySetInnerHTML`.
+- **Fast Organization:** Folders (`Work`, `Research`, `Ideas`, `Personal`), pinning, instant search (`Ctrl+K`), edit/delete, and one-click **Undo** bar.
+- **Portable Backups:** Schema-validated JSON import (capped at 2 MB / 1,000 notes), JSON export, and Markdown export.
+- **Zero Backend, Zero Secrets:** Persists locally in browser `localStorage`; deploys free to GitHub Pages via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 ## Quickstart
 
@@ -15,13 +17,15 @@ npm install
 npm run dev
 ```
 
-## Production Build
+## Verification
 
 ```bash
-npm run build
-npm run preview
+npm run verify
 ```
 
-## License
+Runs `tsc --noEmit`, ESLint, dependency license audit (`scripts/check-licenses.mjs`), Vitest (`4` tests), and Vite production build.
 
-MIT — see [`LICENSE`](LICENSE).
+## Docs & Contact
+- [`SECURITY.md`](SECURITY.md) · [`CREDITS.md`](CREDITS.md) · [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md)
+- Contact: [zeroneblaize+github@gmail.com](mailto:zeroneblaize+github@gmail.com)
+- License: MIT — see [`LICENSE`](LICENSE).

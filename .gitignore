@@ -2,3 +2,6 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Upstream skills installed via npx skills install
+/.agents/skills/humanizer
