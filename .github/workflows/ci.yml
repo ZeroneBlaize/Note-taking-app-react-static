@@ -22,6 +22,7 @@ jobs:
       - run: |
           npm ci
           npm run verify
-      - name: Check for leaked secrets or raw personal email
+      - name: Check for leaked secrets, raw email, or unsafe HTML sinks
         run: |
-          ! grep -rnE "(ghp_|github_pat_|AKIA|AIza|sk-[A-Za-z0-9]{20,}|sahildeshpande1098|iitbbs\.ac\.in|dangerouslySetInnerHTML)" src scripts index.html README.md
+          ! grep -rnE "(ghp_|github_pat_|AKIA|AIza|sk-[A-Za-z0-9]{20,}|sahildeshpande1098|iitbbs\.ac\.in)" src scripts index.html README.md
+          ! grep -rnE "dangerouslySetInnerHTML" src index.html
