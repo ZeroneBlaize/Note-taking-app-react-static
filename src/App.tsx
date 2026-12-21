@@ -1,16 +1,34 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { NoteCard } from './components/NoteCard';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CommandPalette } from './components/CommandPalette';
+import { NoteEditor } from './components/NoteEditor';
+import { Sidebar } from './components/Sidebar';
+import { TaskInbox } from './components/TaskInbox';
+import { TrashView } from './components/TrashView';
 import {
   DEFAULT_NOTES,
   FOLDERS,
+  MAX_IMPORT_BYTES,
+  collectAllTags,
+  computeBacklinks,
+  computeNoteStats,
   exportNotesAsMarkdown,
+  exportSingleNoteMarkdown,
+  extractTasks,
   filterAndSortNotes,
+  findNoteByTitle,
+  formatDailyTemplate,
+  formatRelativeTime,
+  getDailyNoteDate,
   parseImportedNotes,
+  parseMarkdownImport,
+  slugify,
+  toggleTaskLine,
 } from './lib/notesUtils';
-import type { NoteFolder, NoteItem } from './types';
+import type { EditorMode, NavView, NoteFolder, NoteItem, NoteTemplate, ThemeMode } from './types';
 
 const STORAGE_KEY = 'folio.notes.v2';
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const THEME_KEY = 'folio.theme.v1';
+const EDITOR_MODE_KEY = 'folio.editorMode.v1';
 
 function loadInitialNotes(): NoteItem[] {
   try {
@@ -19,6 +37,24 @@ function loadInitialNotes(): NoteItem[] {
     return parseImportedNotes(raw);
   } catch {
     return DEFAULT_NOTES;
+  }
+}
+
+function loadTheme(): ThemeMode {
+  try {
+    const val = window.localStorage.getItem(THEME_KEY);
+    return val === 'light' || val === 'dark' || val === 'system' ? val : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+function loadEditorMode(): EditorMode {
+  try {
+    const val = window.localStorage.getItem(EDITOR_MODE_KEY);
+    return val === 'write' || val === 'split' || val === 'preview' ? val : 'split';
+  } catch {
+    return 'split';
   }
 }
 
@@ -32,211 +68,523 @@ function downloadFile(filename: string, content: string, mime: string): void {
   URL.revokeObjectURL(url);
 }
 
+function snippetOf(body: string): string {
+  const plain = body
+    .replace(/```[\s\S]*?```/g, ' [code] ')
+    .replace(/\[\[([^\]|\n]+)\|([^\]\n]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
+    .replace(/^#+\s*/gm, '')
+    .replace(/^[-*]\s+\[[ xX]\]\s*/gm, '')
+    .replace(/[#>*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.slice(0, 96) || 'Empty note';
+}
+
 export default function App() {
   const [notes, setNotes] = useState<NoteItem[]>(loadInitialNotes);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [folder, setFolder] = useState<NoteFolder>('Ideas');
-  const [activeFolder, setActiveFolder] = useState<NoteFolder | 'All'>('All');
+  const [activeView, setActiveView] = useState<NavView>('all');
+  const [activeTag, setActiveTag] = useState('');
   const [query, setQuery] = useState('');
-  const [preview, setPreview] = useState(true);
-  const [deletedNote, setDeletedNote] = useState<NoteItem | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const initial = loadInitialNotes();
+    return initial.find((n) => !n.trashedAt)?.id ?? null;
+  });
+  const [editorMode, setEditorMode] = useState<EditorMode>(loadEditorMode);
+  const [theme, setTheme] = useState<ThemeMode>(loadTheme);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null);
   const [error, setError] = useState('');
-  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+      } catch {
+        setError('Could not save to browser storage (quota full). Export a backup.');
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [notes]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+      window.localStorage.setItem(THEME_KEY, theme);
     } catch {
-      // Ignore quota errors cleanly
+      // Ignore storage error
     }
-  }, [notes]);
+    const root = document.documentElement;
+    if (theme === 'system') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(EDITOR_MODE_KEY, editorMode);
+    } catch {
+      // Ignore storage error
+    }
+  }, [editorMode]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchRef.current?.focus();
+        setPaletteOpen((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        createNote();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  });
 
-  const visibleNotes = useMemo(
-    () => filterAndSortNotes(notes, query, activeFolder),
-    [notes, query, activeFolder],
+  const activeNotes = useMemo(() => notes.filter((n) => !n.trashedAt), [notes]);
+  const trashedNotes = useMemo(
+    () => filterAndSortNotes(notes, '', 'All', '', true),
+    [notes],
+  );
+  const allTasks = useMemo(() => extractTasks(notes), [notes]);
+  const openTaskCount = useMemo(() => allTasks.filter((t) => !t.done).length, [allTasks]);
+  const allTags = useMemo(() => collectAllTags(notes), [notes]);
+
+  const folderCounts = useMemo(() => {
+    const counts: Record<NoteFolder, number> = { Work: 0, Research: 0, Ideas: 0, Personal: 0 };
+    for (const n of activeNotes) counts[n.folder] += 1;
+    return counts;
+  }, [activeNotes]);
+
+  const resolvedTitles = useMemo(
+    () => new Set(activeNotes.map((n) => n.title.trim().toLowerCase()).filter(Boolean)),
+    [activeNotes],
   );
 
-  function addNote(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim() && !body.trim()) return;
-    const next: NoteItem = {
-      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      title: title.trim() || 'Untitled',
-      body,
-      folder,
-      pinned: false,
-      updatedAt: Date.now(),
-    };
-    setNotes((prev) => [next, ...prev]);
-    setTitle('');
-    setBody('');
-    setError('');
-  }
+  const activeFolderFilter: NoteFolder | 'All' = FOLDERS.includes(activeView as NoteFolder)
+    ? (activeView as NoteFolder)
+    : 'All';
 
-  function deleteNote(id: string) {
-    const target = notes.find((n) => n.id === id) ?? null;
-    setDeletedNote(target);
-    setNotes((prev) => prev.filter((n) => n.id !== id));
-  }
+  const visibleNotes = useMemo(
+    () => filterAndSortNotes(notes, query, activeFolderFilter, activeTag, false),
+    [notes, query, activeFolderFilter, activeTag],
+  );
 
-  function undoDelete() {
-    if (!deletedNote) return;
-    setNotes((prev) => [deletedNote, ...prev]);
-    setDeletedNote(null);
-  }
+  const selectedNote = useMemo(
+    () => activeNotes.find((n) => n.id === selectedId) ?? visibleNotes[0] ?? null,
+    [activeNotes, selectedId, visibleNotes],
+  );
 
-  function togglePin(id: string) {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned, updatedAt: Date.now() } : n)),
+  const backlinks = useMemo(
+    () => (selectedNote ? computeBacklinks(notes, selectedNote.title, selectedNote.id) : []),
+    [notes, selectedNote],
+  );
+
+  const showToast = useCallback((text: string, undoId?: string) => {
+    setToast({ text, undoId });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const createNote = useCallback(
+    (overrides?: Partial<Pick<NoteItem, 'title' | 'body' | 'folder' | 'kind'>>) => {
+      const now = Date.now();
+      const targetFolder: NoteFolder =
+        overrides?.folder ?? (FOLDERS.includes(activeView as NoteFolder) ? (activeView as NoteFolder) : 'Ideas');
+      const next: NoteItem = {
+        id: `note-${now}-${Math.random().toString(36).slice(2, 7)}`,
+        title: overrides?.title ?? '',
+        body: overrides?.body ?? '',
+        folder: targetFolder,
+        pinned: false,
+        createdAt: now,
+        updatedAt: now,
+        trashedAt: null,
+        kind: overrides?.kind ?? 'note',
+      };
+      setNotes((prev) => [next, ...prev]);
+      if (activeView === 'tasks' || activeView === 'trash') setActiveView('all');
+      setActiveTag('');
+      setSelectedId(next.id);
+      setMobileEditorOpen(true);
+      setError('');
+    },
+    [activeView],
+  );
+
+  const openOrCreateDaily = useCallback(() => {
+    const today = getDailyNoteDate();
+    const existing = notes.find(
+      (n) => !n.trashedAt && n.title.trim().toLowerCase() === today.toLowerCase(),
     );
-  }
-
-  function updateNote(id: string, patch: Pick<NoteItem, 'title' | 'body' | 'folder'>) {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)),
-    );
-  }
-
-  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > MAX_IMPORT_BYTES) {
-      setError('Import file must be 2 MB or smaller.');
+    if (existing) {
+      setActiveView('all');
+      setActiveTag('');
+      setSelectedId(existing.id);
+      setMobileEditorOpen(true);
+      showToast(`Opened today’s log (${today})`);
       return;
     }
-    try {
-      const imported = parseImportedNotes(await file.text());
-      setNotes((prev) => {
-        const ids = new Set(prev.map((n) => n.id));
-        return [...imported.filter((n) => !ids.has(n.id)), ...prev];
+    createNote({
+      title: today,
+      body: formatDailyTemplate(today),
+      folder: 'Personal',
+      kind: 'daily',
+    });
+    showToast(`Created daily note for ${today}`);
+  }, [notes, createNote, showToast]);
+
+  const createFromTemplate = useCallback(
+    (tpl: NoteTemplate) => {
+      createNote({
+        title: tpl.title,
+        body: tpl.body,
+        folder: tpl.folder,
+        kind: tpl.id === 'daily' ? 'daily' : 'note',
       });
-      setError('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid JSON file.');
+    },
+    [createNote],
+  );
+
+  const updateNote = useCallback(
+    (id: string, patch: Partial<Pick<NoteItem, 'title' | 'body' | 'folder' | 'pinned'>>) => {
+      setNotes((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)),
+      );
+    },
+    [],
+  );
+
+  const toggleTask = useCallback((id: string, lineIndex: number) => {
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === id
+          ? { ...n, body: toggleTaskLine(n.body, lineIndex), updatedAt: Date.now() }
+          : n,
+      ),
+    );
+  }, []);
+
+  const trashNote = useCallback(
+    (id: string) => {
+      const target = notes.find((n) => n.id === id);
+      if (!target) return;
+      setNotes((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, trashedAt: Date.now(), pinned: false } : n)),
+      );
+      if (selectedId === id) {
+        const fallback = activeNotes.find((n) => n.id !== id);
+        setSelectedId(fallback?.id ?? null);
+        setMobileEditorOpen(false);
+      }
+      showToast(`Moved "${target.title || 'Untitled'}" to Trash`, id);
+    },
+    [notes, selectedId, activeNotes, showToast],
+  );
+
+  const restoreNote = useCallback(
+    (id: string) => {
+      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, trashedAt: null } : n)));
+      setToast(null);
+      setSelectedId(id);
+      showToast('Note restored from Trash');
+    },
+    [showToast],
+  );
+
+  const deleteForever = useCallback((id: string) => {
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+  }, []);
+
+  const emptyTrash = useCallback(() => {
+    setNotes((prev) => prev.filter((n) => !n.trashedAt));
+    showToast('Trash emptied');
+  }, [showToast]);
+
+  const openWikiLink = useCallback(
+    (target: string) => {
+      const existing = findNoteByTitle(notes, target);
+      if (existing) {
+        setActiveView('all');
+        setActiveTag('');
+        setSelectedId(existing.id);
+        setMobileEditorOpen(true);
+        return;
+      }
+      createNote({
+        title: target,
+        body: `Created from a link.\n\n- `,
+      });
+      showToast(`Created linked note "${target}"`);
+    },
+    [notes, createNote, showToast],
+  );
+
+  const selectView = useCallback((view: NavView) => {
+    setActiveView(view);
+    if (view !== 'tasks' && view !== 'trash') {
+      setActiveTag('');
     }
-  }
+    setMobileEditorOpen(false);
+  }, []);
+
+  const selectTag = useCallback((tag: string) => {
+    setActiveTag(tag);
+    if (tag) {
+      setActiveView('all');
+      setMobileEditorOpen(false);
+    }
+  }, []);
+
+  const selectNote = useCallback((id: string) => {
+    setSelectedId(id);
+    if (activeView === 'tasks' || activeView === 'trash') {
+      setActiveView('all');
+    }
+    setMobileEditorOpen(true);
+  }, [activeView]);
+
+  const cycleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'system' ? 'light' : prev === 'light' ? 'dark' : 'system'));
+  }, []);
+
+  const handleImportFiles = useCallback(
+    async (files: FileList | null) => {
+      if (!files || files.length === 0) return;
+      const imported: NoteItem[] = [];
+      try {
+        for (const file of Array.from(files)) {
+          if (file.size > MAX_IMPORT_BYTES) {
+            throw new Error(`"${file.name}" exceeds the 2 MB import limit.`);
+          }
+          const text = await file.text();
+          if (/\.json$/i.test(file.name)) {
+            imported.push(...parseImportedNotes(text));
+          } else {
+            imported.push(parseMarkdownImport(file.name, text));
+          }
+        }
+        if (imported.length === 0) {
+          setError('No valid notes found in selected file(s).');
+          return;
+        }
+        setNotes((prev) => {
+          const existingIds = new Set(prev.map((n) => n.id));
+          return [...imported.filter((n) => !existingIds.has(n.id)), ...prev];
+        });
+        setSelectedId(imported[0].id);
+        setActiveView('all');
+        setError('');
+        showToast(`Imported ${imported.length} note${imported.length === 1 ? '' : 's'}`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to import file.');
+      }
+    },
+    [showToast],
+  );
+
+  const exportAllMd = useCallback(() => {
+    downloadFile('folio-notes.md', exportNotesAsMarkdown(activeNotes), 'text/markdown');
+  }, [activeNotes]);
+
+  const exportAllJson = useCallback(() => {
+    downloadFile('folio-notes.json', JSON.stringify(activeNotes, null, 2), 'application/json');
+  }, [activeNotes]);
+
+  const downloadSingleMd = useCallback((note: NoteItem) => {
+    downloadFile(`${slugify(note.title)}.md`, exportSingleNoteMarkdown(note), 'text/markdown');
+  }, []);
+
+  const isSpecialView = activeView === 'tasks' || activeView === 'trash';
 
   return (
-    <div className="shell">
-      <header className="header">
-        <div>
-          <p className="eyebrow">LOCAL-FIRST WORKSPACE</p>
-          <h1>Folio Notes</h1>
-        </div>
-        <div className="header-actions">
-          <button type="button" className="btn" onClick={() => setPreview((v) => !v)}>
-            {preview ? 'Raw Text' : 'Markdown View'}
-          </button>
-          <label className="btn">
-            Import JSON
-            <input type="file" accept="application/json" hidden onChange={handleImport} />
-          </label>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => downloadFile('folio-notes.md', exportNotesAsMarkdown(visibleNotes), 'text/markdown')}
-          >
-            Export MD
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => downloadFile('folio-notes.json', JSON.stringify(visibleNotes, null, 2), 'application/json')}
-          >
-            Export JSON
-          </button>
-        </div>
-      </header>
+    <div className={`workspace${mobileEditorOpen ? ' mobile-editing' : ''}`}>
+      {sidebarOpen && (
+        <div className="sidebar-backdrop mobile-only" onClick={() => setSidebarOpen(false)} />
+      )}
 
-      <div className="toolbar">
-        <div className="folders">
-          {(['All', ...FOLDERS] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              className={`pill${activeFolder === f ? ' active' : ''}`}
-              onClick={() => setActiveFolder(f)}
-            >
-              {f}
+      <Sidebar
+        open={sidebarOpen}
+        activeView={activeView}
+        activeTag={activeTag}
+        folderCounts={folderCounts}
+        totalActiveCount={activeNotes.length}
+        openTaskCount={openTaskCount}
+        trashCount={trashedNotes.length}
+        tags={allTags}
+        theme={theme}
+        onSelectView={selectView}
+        onSelectTag={selectTag}
+        onNewNote={() => createNote()}
+        onOpenDaily={openOrCreateDaily}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onImportFiles={handleImportFiles}
+        onExportAllMd={exportAllMd}
+        onExportAllJson={exportAllJson}
+        onCycleTheme={cycleTheme}
+        onCloseMobile={() => setSidebarOpen(false)}
+      />
+
+      {isSpecialView ? (
+        <main className="main-special">
+          <div className="mobile-bar mobile-only">
+            <button type="button" className="btn" onClick={() => setSidebarOpen(true)}>
+              ☰ Menu
             </button>
-          ))}
-        </div>
-        <input
-          ref={searchRef}
-          type="search"
-          className="search"
-          placeholder="Search notes (Ctrl+K)..."
-          aria-label="Search notes"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-
-      {deletedNote && (
-        <div className="undo-bar" role="status">
-          <span>Removed "{deletedNote.title}".</span>
-          <button type="button" className="btn-link" onClick={undoDelete}>Undo</button>
-        </div>
-      )}
-
-      {error && <p className="error" role="alert">{error}</p>}
-
-      <form onSubmit={addNote} className="composer">
-        <div className="composer-top">
-          <input
-            type="text"
-            placeholder="Note title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <select value={folder} onChange={(e) => setFolder(e.target.value as NoteFolder)}>
-            {FOLDERS.map((f) => (
-              <option key={f} value={f}>{f}</option>
-            ))}
-          </select>
-        </div>
-        <textarea
-          rows={3}
-          placeholder="Write using plain text, ## headings, - bullets, **bold**, or `code`..."
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-        />
-        <button type="submit" className="btn btn-primary">Add Note</button>
-      </form>
-
-      {visibleNotes.length === 0 ? (
-        <p className="empty">No matching notes in this folder.</p>
-      ) : (
-        <section className="notes-grid" aria-label="Notes list">
-          {visibleNotes.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              preview={preview}
-              onTogglePin={togglePin}
-              onDelete={deleteNote}
-              onUpdate={updateNote}
+            <span className="mobile-bar-title">
+              {activeView === 'tasks' ? 'Open Tasks' : 'Trash'}
+            </span>
+            <button type="button" className="btn" onClick={() => setPaletteOpen(true)}>
+              ⌘K
+            </button>
+          </div>
+          {error && <p className="error" role="alert">{error}</p>}
+          {activeView === 'tasks' ? (
+            <TaskInbox
+              tasks={allTasks}
+              onToggleTask={toggleTask}
+              onOpenNote={selectNote}
             />
-          ))}
-        </section>
+          ) : (
+            <TrashView
+              notes={trashedNotes}
+              onRestore={restoreNote}
+              onDeleteForever={deleteForever}
+              onEmptyTrash={emptyTrash}
+            />
+          )}
+        </main>
+      ) : (
+        <main className="main-split">
+          <section className="list-pane" aria-label="Notes list">
+            <div className="list-header">
+              <div className="list-header-top">
+                <button
+                  type="button"
+                  className="icon-btn mobile-only"
+                  aria-label="Open menu"
+                  onClick={() => setSidebarOpen(true)}
+                >
+                  ☰
+                </button>
+                <h2>
+                  {activeTag ? `#${activeTag}` : activeView === 'all' ? 'All Notes' : activeView}
+                </h2>
+                <button type="button" className="btn-ghost tiny" onClick={() => createNote()}>
+                  + New
+                </button>
+              </div>
+              <input
+                type="search"
+                className="search-input"
+                aria-label="Filter notes"
+                placeholder="Filter notes…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+
+            {error && <p className="error" role="alert">{error}</p>}
+
+            <div className="note-list">
+              {visibleNotes.length === 0 ? (
+                <div className="empty-list">
+                  <p>No matching notes.</p>
+                  <button type="button" className="btn" onClick={() => createNote()}>
+                    Create Note
+                  </button>
+                </div>
+              ) : (
+                visibleNotes.map((n) => {
+                  const st = computeNoteStats(n.body);
+                  const isSelected = selectedNote?.id === n.id;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={`note-list-item${isSelected ? ' selected' : ''}${n.pinned ? ' pinned' : ''}`}
+                      onClick={() => selectNote(n.id)}
+                    >
+                      <div className="note-list-meta">
+                        <span className="folder-tag">{n.folder}</span>
+                        {n.pinned && <span className="pin-dot" title="Pinned">★</span>}
+                        <span className="time-label">{formatRelativeTime(n.updatedAt)}</span>
+                      </div>
+                      <h3>{n.title || 'Untitled'}</h3>
+                      <p>{snippetOf(n.body)}</p>
+                      {st.openTasks > 0 && (
+                        <span className="task-badge">{st.openTasks} open task{st.openTasks === 1 ? '' : 's'}</span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </section>
+
+          {selectedNote ? (
+            <NoteEditor
+              note={selectedNote}
+              mode={editorMode}
+              backlinks={backlinks}
+              resolvedTitles={resolvedTitles}
+              onChangeMode={setEditorMode}
+              onUpdate={updateNote}
+              onToggleTask={toggleTask}
+              onTrash={trashNote}
+              onDownloadMd={downloadSingleMd}
+              onOpenWikiLink={openWikiLink}
+              onSelectNote={selectNote}
+              onSelectTag={selectTag}
+              onBackMobile={() => setMobileEditorOpen(false)}
+            />
+          ) : (
+            <section className="editor-empty">
+              <h2>Select a note or start fresh</h2>
+              <p>Everything saves instantly in your browser with plain `.md` ownership.</p>
+              <div className="empty-actions">
+                <button type="button" className="btn btn-primary" onClick={() => createNote()}>
+                  + New Note
+                </button>
+                <button type="button" className="btn" onClick={openOrCreateDaily}>
+                  Open Today’s Log
+                </button>
+              </div>
+            </section>
+          )}
+        </main>
       )}
 
-      <footer className="footer">
-        <p>Copyright © {new Date().getFullYear()} · Stored locally in your browser</p>
-      </footer>
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.text}</span>
+          {toast.undoId && (
+            <button type="button" className="btn-link" onClick={() => restoreNote(toast.undoId!)}>
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+
+      <CommandPalette
+        open={paletteOpen}
+        notes={notes}
+        theme={theme}
+        onClose={() => setPaletteOpen(false)}
+        onSelectNote={selectNote}
+        onNewNote={() => createNote()}
+        onCreateFromTemplate={createFromTemplate}
+        onOpenDaily={openOrCreateDaily}
+        onSelectView={selectView}
+        onCycleTheme={cycleTheme}
+        onExportAllMd={exportAllMd}
+        onExportAllJson={exportAllJson}
+      />
     </div>
   );
 }
