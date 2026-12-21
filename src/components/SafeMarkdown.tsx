@@ -150,7 +150,7 @@ export function SafeMarkdown({
         j += 1;
       }
       blocks.push(
-        <pre key={`code-${i}`} className="md-codeblock">
+        <pre key={`code-${i}`} className="md-codeblock" tabIndex={0} role="region" aria-label={lang ? `${lang} code block` : 'Code block'}>
           {lang && <span className="md-code-lang">{lang}</span>}
           <code>{codeLines.join('\n')}</code>
         </pre>,

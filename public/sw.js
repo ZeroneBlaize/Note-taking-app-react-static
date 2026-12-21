@@ -1,5 +1,5 @@
-const CACHE_NAME = 'folio-notes-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'folio-notes-v5';
+const SHELL = ['./manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,18 +21,33 @@ self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const network = fetch(event.request)
+  // Network-first for HTML navigations so deploys never serve stale index.html referencing removed JS chunks
+  if (event.request.mode === 'navigate' || reqUrl.pathname.endsWith('/')) {
+    event.respondWith(
+      fetch(event.request)
         .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
+          if (res && res.status === 200) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return res;
         })
-        .catch(() => cached || caches.match('./index.html'));
-      return cached || network;
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./'))),
+    );
+    return;
+  }
+
+  // Cache-first for static hashed assets
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return res;
+      });
     }),
   );
 });

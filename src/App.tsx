@@ -111,14 +111,32 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(THEME_KEY, theme);
+      if (theme === 'system') window.localStorage.removeItem(THEME_KEY);
+      else window.localStorage.setItem(THEME_KEY, theme);
     } catch {
       // Ignore storage error
     }
     const root = document.documentElement;
-    if (theme === 'system') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', theme);
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (theme === 'system') {
+      root.removeAttribute('data-theme');
+      if (meta) meta.content = 'light dark';
+    } else {
+      root.setAttribute('data-theme', theme);
+      if (meta) meta.content = theme;
+    }
   }, [theme]);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === THEME_KEY) {
+        const next = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'system';
+        setTheme(next);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     try {
@@ -587,6 +605,49 @@ export default function App() {
         onExportAllMd={exportAllMd}
         onExportAllJson={exportAllJson}
       />
+
+      {!mobileEditorOpen && (
+        <nav className="mobile-bottom-nav mobile-only" aria-label="Primary mobile navigation">
+          <button
+            type="button"
+            className={`mob-nav-btn${activeView !== 'tasks' && activeView !== 'trash' ? ' active' : ''}`}
+            aria-current={activeView !== 'tasks' && activeView !== 'trash' ? 'page' : undefined}
+            onClick={() => selectView('all')}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+              <path d="M14 2v6h6M8 13h8M8 17h5" />
+            </svg>
+            <span>Notes</span>
+          </button>
+          <button type="button" className="mob-nav-btn" onClick={openOrCreateDaily}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <span>Today</span>
+          </button>
+          <button
+            type="button"
+            className={`mob-nav-btn${activeView === 'tasks' ? ' active' : ''}`}
+            aria-current={activeView === 'tasks' ? 'page' : undefined}
+            onClick={() => selectView('tasks')}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 11 3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            <span>Tasks{openTaskCount > 0 ? ` (${openTaskCount})` : ''}</span>
+          </button>
+          <button type="button" className="mob-nav-btn" onClick={() => setPaletteOpen(true)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+            <span>Jump</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
