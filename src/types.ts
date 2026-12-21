@@ -37,6 +37,7 @@ export interface NoteStats {
 
 export interface NoteTemplate {
   id: string;
+  category: 'General' | 'Specific';
   label: string;
   folder: NoteFolder;
   title: string;

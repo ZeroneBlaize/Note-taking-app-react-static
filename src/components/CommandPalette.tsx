@@ -69,7 +69,7 @@ export function CommandPalette({
       id: `tpl-${tpl.id}`,
       group: 'Templates',
       label: `New from template: ${tpl.label}`,
-      hint: tpl.folder,
+      hint: `${tpl.category} · ${tpl.folder}`,
       run: () => onCreateFromTemplate(tpl),
     }));
 

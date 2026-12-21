@@ -136,9 +136,20 @@ export function NoteEditor({
             }}
           >
             <option value="">+ Template…</option>
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
+            <optgroup label="General">
+              {templates
+                .filter((t) => t.category === 'General')
+                .map((t) => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+            </optgroup>
+            <optgroup label="Specific">
+              {templates
+                .filter((t) => t.category === 'Specific')
+                .map((t) => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+            </optgroup>
           </select>
           <button
             type="button"

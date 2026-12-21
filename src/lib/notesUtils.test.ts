@@ -11,6 +11,7 @@ import {
   filterAndSortNotes,
   findNoteByTitle,
   getDailyNoteDate,
+  getTemplates,
   isSafeUrl,
   parseImportedNotes,
   parseMarkdownImport,
@@ -116,6 +117,16 @@ describe('notesUtils', () => {
 
   it('formats local daily note date as YYYY-MM-DD', () => {
     expect(getDailyNoteDate(new Date(2026, 11, 21))).toBe('2026-12-21');
+  });
+
+  it('orders General templates before Specific templates', () => {
+    const tpls = getTemplates(new Date(2026, 11, 21));
+    const categories = tpls.map((t) => t.category);
+    const firstSpecific = categories.indexOf('Specific');
+    const lastGeneral = categories.lastIndexOf('General');
+    expect(firstSpecific).toBeGreaterThan(0);
+    expect(lastGeneral).toBeLessThan(firstSpecific);
+    expect(tpls.find((t) => t.id === 'daily')?.title).toBe('2026-12-21');
   });
 
   it('validates imported JSON notes safely', () => {
