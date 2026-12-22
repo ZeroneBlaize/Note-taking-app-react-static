@@ -1,5 +1,5 @@
-const CACHE_NAME = 'folio-notes-v10';
-const SHELL = ['./manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'folio-notes-v11';
+const SHELL = ['./manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

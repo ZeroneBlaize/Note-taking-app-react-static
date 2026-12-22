@@ -1,10 +1,17 @@
+![Folio Notes banner](public/og-image.png)
+
 # Folio Notes — Local-First Markdown Workspace
 
 **Live app:** [zeroneblaize.github.io/folio-notes](https://zeroneblaize.github.io/folio-notes/)
 
-Fast, offline-first **TypeScript + React 18 + Vite 6** note workspace designed around the daily workflows users actually keep using in communities like `r/ObsidianMD`, `r/PKMS`, `r/Logseq`, and `r/Notion` — without plugins, accounts, sync lock-in, or blank-canvas setup.
+Calm, offline-first **TypeScript + React 18 + Vite 6** note workspace designed around the daily workflows users actually keep using in communities like `r/ObsidianMD`, `r/PKMS`, `r/Logseq`, and `r/Notion` — without plugins, mandatory accounts, sync lock-in, or blank-canvas setup.
 
-![Folio Notes desktop preview](docs/screenshots/desktop.png)
+![Folio Notes desktop workspace](docs/screenshots/desktop.png)
+
+## Gallery
+| Sign-In (Key-Free Auth) | Dedicated Settings & Palettes | Mobile (`375×812`) |
+| :---: | :---: | :---: |
+| ![Folio Notes Auth Gate](docs/screenshots/auth.png) | ![Folio Notes Settings](docs/screenshots/settings.png) | ![Folio Notes Mobile](docs/screenshots/mobile.png) |
 
 ## Why these features (Reddit & GitHub synthesis)
 People leave Notion for speed and plain-text ownership, and leave plugin-heavy tools because of tinkering fatigue. Folio Notes ships only the core habits that stick:
@@ -15,7 +22,9 @@ People leave Notion for speed and plain-text ownership, and leave plugin-heavy t
 - **Inline `#tags`** — write `#research` or `#meeting` naturally anywhere in a note; auto-extracted into the sidebar filter (code blocks ignored).
 - **Command Palette / Quick Switcher (`Ctrl+K` / `Cmd+K`)** — keyboard-first jump to any note, Daily Note, template, Tasks, Trash, theme, or export.
 - **Grouped Starter Templates** — **General** (`Blank Note`, `Quick Checklist`, `Daily Log`, `Meeting Notes`, `Weekly Review`) listed first, followed by **Specific** (`Research / Paper Note`, `Project / Build Spec`, `Book / Article Summary`, `Personal Journal`). Selecting a template creates a new note (or fills a blank note in place).
-- **Split / Write / Preview Editor** — auto-saves to browser `localStorage`, live word/char/read-time stats, formatting strip, and System / Light / Dark theme.
+- **Minimalist Multi-Page Layout & Color Panel** — clean sidebar with a dedicated **Settings** page (6 Light/Dark palettes defaulting to monochrome `Slate`), collapsible `TAGS`, and desktop **Focus** mode (`Esc` exits).
+- **Key-Free Login / Auth Gate** — salted `PBKDF2-SHA256` local accounts, optional **BYO Firebase** login (no bundled API keys), and one-click **Guest** mode.
+- **Split / Write / Preview Editor** — auto-saves to **IndexedDB**, live word/char/read-time stats, toggleable **`Aa`** formatting strip, and `System / Light / Dark` mode.
 - **Safe Markdown Renderer (zero `dangerouslySetInnerHTML`)** — pure React JSX supporting `#`/`##`/`###` headings, blockquotes, fenced code blocks, numbered & bullet lists, interactive tasks, `**bold**`, `*italic*`, `` `code` ``, `[[wikilinks]]`, `#tags`, and `http`/`https`/`mailto`-validated links.
 - **True `.md` Ownership & Recoverable Trash** — import `.md`, `.txt`, or `.json` files (with YAML frontmatter parsing and 2 MB cap), download individual notes as `.md` with Obsidian/Logseq-compatible frontmatter, export full JSON/Markdown backups, and recover deleted notes from **Trash**.
 - **IndexedDB + Real Local Folder Sync** — automatically migrates from `localStorage` to **IndexedDB** (removing the ~5 MB cap), and on Chrome/Edge lets you link a real disk folder (**Open Local Folder**) to read/write plain `.md` files with YAML frontmatter compatible with Obsidian, Logseq, and VS Code.
