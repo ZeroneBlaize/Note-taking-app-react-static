@@ -20,6 +20,7 @@ interface CommandPaletteProps {
   onCreateFromTemplate: (template: NoteTemplate) => void;
   onOpenDaily: () => void;
   onOpenSync: () => void;
+  onLock: () => void;
   onSelectView: (view: NavView) => void;
   onCycleTheme: () => void;
   onExportAllMd: () => void;
@@ -36,6 +37,7 @@ export function CommandPalette({
   onCreateFromTemplate,
   onOpenDaily,
   onOpenSync,
+  onLock,
   onSelectView,
   onCycleTheme,
   onExportAllMd,
@@ -96,7 +98,9 @@ export function CommandPalette({
       { id: 'act-new', group: 'Actions', label: 'New Blank Note', hint: 'Create', run: onNewNote },
       { id: 'act-tasks', group: 'Actions', label: 'Open Tasks Inbox', hint: 'View', run: () => onSelectView('tasks') },
       { id: 'act-trash', group: 'Actions', label: 'Open Trash', hint: 'View', run: () => onSelectView('trash') },
+      { id: 'act-settings', group: 'Actions', label: 'Open Settings & Color Palette', hint: 'View', run: () => onSelectView('settings') },
       { id: 'act-sync', group: 'Actions', label: 'Open Storage & Sync (Folder / Gist)', hint: 'Data', run: onOpenSync },
+      { id: 'act-lock', group: 'Actions', label: 'Lock / Switch Account', hint: 'Auth', run: onLock },
       { id: 'act-theme', group: 'Actions', label: `Switch Theme (current: ${theme})`, hint: 'Appearance', run: onCycleTheme },
       { id: 'act-exp-md', group: 'Actions', label: 'Export All Notes as Markdown', hint: '.md', run: onExportAllMd },
       { id: 'act-exp-json', group: 'Actions', label: 'Export All Notes as JSON', hint: '.json', run: onExportAllJson },
@@ -129,6 +133,7 @@ export function CommandPalette({
     theme,
     onOpenDaily,
     onOpenSync,
+    onLock,
     onNewNote,
     onSelectView,
     onCycleTheme,
@@ -143,6 +148,11 @@ export function CommandPalette({
   }, [search]);
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDialogElement>) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      dialogRef.current?.close();
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setCursor((c) => (items.length ? (c + 1) % items.length : 0));
@@ -175,7 +185,8 @@ export function CommandPalette({
       <div className="palette-header">
         <input
           ref={inputRef}
-          type="search"
+          type="text"
+          role="searchbox"
           autoFocus
           className="palette-input"
           aria-label="Search notes, templates, or commands"

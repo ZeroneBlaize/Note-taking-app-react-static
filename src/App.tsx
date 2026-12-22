@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthGate } from './components/AuthGate';
 import { CommandPalette } from './components/CommandPalette';
 import { NoteEditor } from './components/NoteEditor';
+import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { SyncDialog } from './components/SyncDialog';
 import { TaskInbox } from './components/TaskInbox';
 import { TrashView } from './components/TrashView';
 import { mergeNotes } from './lib/gistSync';
+import {
+  clearActiveSession,
+  loadActiveSession,
+  type AuthSession,
+} from './lib/localAuth';
 import {
   DEFAULT_NOTES,
   FOLDERS,
@@ -38,8 +45,18 @@ import {
 } from './lib/storage';
 import type { EditorMode, NavView, NoteFolder, NoteItem, NoteTemplate, ThemeMode } from './types';
 
+import {
+  PALETTE_KEY,
+  THEME_KEY,
+  isPaletteId,
+  loadPalette,
+  loadTheme,
+  saveAndApplyPalette,
+  saveAndApplyTheme,
+  type PaletteId,
+} from './lib/theme';
+
 const STORAGE_KEY = 'folio.notes.v2';
-const THEME_KEY = 'folio.theme.v1';
 const EDITOR_MODE_KEY = 'folio.editorMode.v1';
 
 function loadInitialNotes(): NoteItem[] {
@@ -49,15 +66,6 @@ function loadInitialNotes(): NoteItem[] {
     return parseImportedNotes(raw);
   } catch {
     return DEFAULT_NOTES;
-  }
-}
-
-function loadTheme(): ThemeMode {
-  try {
-    const val = window.localStorage.getItem(THEME_KEY);
-    return val === 'light' || val === 'dark' || val === 'system' ? val : 'system';
-  } catch {
-    return 'system';
   }
 }
 
@@ -94,6 +102,7 @@ function snippetOf(body: string): string {
 }
 
 export default function App() {
+  const [session, setSession] = useState<AuthSession | null>(loadActiveSession);
   const [notes, setNotes] = useState<NoteItem[]>(loadInitialNotes);
   const [hydrated, setHydrated] = useState(false);
   const [storageEngine, setStorageEngine] = useState<'indexeddb' | 'localstorage'>('localstorage');
@@ -108,8 +117,10 @@ export default function App() {
   });
   const [editorMode, setEditorMode] = useState<EditorMode>(loadEditorMode);
   const [theme, setTheme] = useState<ThemeMode>(loadTheme);
+  const [palette, setPalette] = useState<PaletteId>(loadPalette);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null);
   const [error, setError] = useState('');
@@ -151,28 +162,20 @@ export default function App() {
   }, [notes, hydrated]);
 
   useEffect(() => {
-    try {
-      if (theme === 'system') window.localStorage.removeItem(THEME_KEY);
-      else window.localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // Ignore storage error
-    }
-    const root = document.documentElement;
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-    if (theme === 'system') {
-      root.removeAttribute('data-theme');
-      if (meta) meta.content = 'light dark';
-    } else {
-      root.setAttribute('data-theme', theme);
-      if (meta) meta.content = theme;
-    }
+    saveAndApplyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    saveAndApplyPalette(palette);
+  }, [palette]);
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === THEME_KEY) {
         const next = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'system';
         setTheme(next);
+      } else if (e.key === PALETTE_KEY && isPaletteId(e.newValue)) {
+        setPalette(e.newValue);
       }
     };
     window.addEventListener('storage', onStorage);
@@ -195,6 +198,8 @@ export default function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         createNote();
+      } else if (e.key === 'Escape' && focusMode && !paletteOpen && !syncOpen) {
+        setFocusMode(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -277,7 +282,7 @@ export default function App() {
         kind: overrides?.kind ?? 'note',
       };
       setNotes((prev) => [next, ...prev]);
-      if (activeView === 'tasks' || activeView === 'trash') setActiveView('all');
+      if (activeView === 'tasks' || activeView === 'trash' || activeView === 'settings') setActiveView('all');
       setActiveTag('');
       setSelectedId(next.id);
       setMobileEditorOpen(true);
@@ -397,9 +402,10 @@ export default function App() {
 
   const selectView = useCallback((view: NavView) => {
     setActiveView(view);
-    if (view !== 'tasks' && view !== 'trash') {
+    if (view !== 'tasks' && view !== 'trash' && view !== 'settings') {
       setActiveTag('');
     }
+    setFocusMode(false);
     setMobileEditorOpen(false);
   }, []);
 
@@ -413,7 +419,7 @@ export default function App() {
 
   const selectNote = useCallback((id: string) => {
     setSelectedId(id);
-    if (activeView === 'tasks' || activeView === 'trash') {
+    if (activeView === 'tasks' || activeView === 'trash' || activeView === 'settings') {
       setActiveView('all');
     }
     setMobileEditorOpen(true);
@@ -470,6 +476,14 @@ export default function App() {
     downloadFile(`${slugify(note.title)}.md`, exportSingleNoteMarkdown(note), 'text/markdown');
   }, []);
 
+  const handleLock = useCallback(() => {
+    clearActiveSession();
+    setSession(null);
+    setSyncOpen(false);
+    setPaletteOpen(false);
+    setSidebarOpen(false);
+  }, []);
+
   const replaceNotes = useCallback((next: NoteItem[], toastText: string) => {
     setNotes(next);
     setSelectedId((prev) =>
@@ -510,10 +524,22 @@ export default function App() {
     showToast('Disconnected local folder (notes remain in IndexedDB)');
   }, [showToast]);
 
-  const isSpecialView = activeView === 'tasks' || activeView === 'trash';
+  const isSpecialView = activeView === 'tasks' || activeView === 'trash' || activeView === 'settings';
+
+  if (!session) {
+    return (
+      <AuthGate
+        theme={theme}
+        palette={palette}
+        onChangeTheme={setTheme}
+        onChangePalette={setPalette}
+        onAuthenticated={setSession}
+      />
+    );
+  }
 
   return (
-    <div className={`workspace${mobileEditorOpen ? ' mobile-editing' : ''}`}>
+    <div className={`workspace${mobileEditorOpen ? ' mobile-editing' : ''}${focusMode ? ' focus-mode' : ''}`}>
       {sidebarOpen && (
         <div className="sidebar-backdrop mobile-only" onClick={() => setSidebarOpen(false)} />
       )}
@@ -527,18 +553,12 @@ export default function App() {
         openTaskCount={openTaskCount}
         trashCount={trashedNotes.length}
         tags={allTags}
-        theme={theme}
-        storageLabel={storageLabel}
+        palette={palette}
         onSelectView={selectView}
         onSelectTag={selectTag}
         onNewNote={() => createNote()}
         onOpenDaily={openOrCreateDaily}
         onOpenPalette={() => setPaletteOpen(true)}
-        onOpenSync={() => setSyncOpen(true)}
-        onImportFiles={handleImportFiles}
-        onExportAllMd={exportAllMd}
-        onExportAllJson={exportAllJson}
-        onCycleTheme={cycleTheme}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
@@ -546,13 +566,13 @@ export default function App() {
         <main className="main-special">
           <div className="mobile-bar mobile-only">
             <button type="button" className="btn" onClick={() => setSidebarOpen(true)}>
-              ☰ Menu
+              Menu
             </button>
             <span className="mobile-bar-title">
-              {activeView === 'tasks' ? 'Open Tasks' : 'Trash'}
+              {activeView === 'tasks' ? 'Tasks' : activeView === 'trash' ? 'Trash' : 'Settings'}
             </span>
             <button type="button" className="btn" onClick={() => setPaletteOpen(true)}>
-              ⌘K
+              Jump
             </button>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
@@ -562,12 +582,28 @@ export default function App() {
               onToggleTask={toggleTask}
               onOpenNote={selectNote}
             />
-          ) : (
+          ) : activeView === 'trash' ? (
             <TrashView
               notes={trashedNotes}
               onRestore={restoreNote}
               onDeleteForever={deleteForever}
               onEmptyTrash={emptyTrash}
+            />
+          ) : (
+            <SettingsView
+              theme={theme}
+              palette={palette}
+              storageLabel={storageLabel}
+              sessionLabel={session.mode === 'guest' ? 'Guest' : session.email}
+              sessionActionLabel={session.mode === 'guest' ? 'Sign In' : 'Lock / Sign Out'}
+              noteCount={activeNotes.length}
+              onChangeTheme={setTheme}
+              onChangePalette={setPalette}
+              onOpenSync={() => setSyncOpen(true)}
+              onImportFiles={handleImportFiles}
+              onExportAllMd={exportAllMd}
+              onExportAllJson={exportAllJson}
+              onLock={handleLock}
             />
           )}
         </main>
@@ -648,6 +684,8 @@ export default function App() {
               allTitles={allTitleNames}
               allTags={allTagNames}
               storageLabel={storageLabel}
+              focusMode={focusMode}
+              onToggleFocus={() => setFocusMode((v) => !v)}
               onChangeMode={setEditorMode}
               onUpdate={updateNote}
               onToggleTask={toggleTask}
@@ -697,6 +735,7 @@ export default function App() {
         onCreateFromTemplate={createFromTemplate}
         onOpenDaily={openOrCreateDaily}
         onOpenSync={() => setSyncOpen(true)}
+        onLock={handleLock}
         onSelectView={selectView}
         onCycleTheme={cycleTheme}
         onExportAllMd={exportAllMd}
@@ -709,6 +748,7 @@ export default function App() {
         folderName={folderHandle?.name ?? null}
         notes={notes}
         selectedNote={selectedNote}
+        initialFirebaseSession={session.firebase ?? null}
         onClose={() => setSyncOpen(false)}
         onReplaceNotes={replaceNotes}
         onConnectFolder={handleConnectFolder}
@@ -723,8 +763,8 @@ export default function App() {
         <nav className="mobile-bottom-nav mobile-only" aria-label="Primary mobile navigation">
           <button
             type="button"
-            className={`mob-nav-btn${activeView !== 'tasks' && activeView !== 'trash' ? ' active' : ''}`}
-            aria-current={activeView !== 'tasks' && activeView !== 'trash' ? 'page' : undefined}
+            className={`mob-nav-btn${activeView !== 'tasks' && activeView !== 'trash' && activeView !== 'settings' ? ' active' : ''}`}
+            aria-current={activeView !== 'tasks' && activeView !== 'trash' && activeView !== 'settings' ? 'page' : undefined}
             onClick={() => selectView('all')}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

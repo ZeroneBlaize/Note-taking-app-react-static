@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { formatRelativeTime } from '../lib/notesUtils';
 import type { NoteItem } from '../types';
 
@@ -9,6 +10,8 @@ interface TrashViewProps {
 }
 
 export function TrashView({ notes, onRestore, onDeleteForever, onEmptyTrash }: TrashViewProps) {
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+
   return (
     <section className="special-view" aria-label="Trash">
       <div className="special-header">
@@ -17,9 +20,27 @@ export function TrashView({ notes, onRestore, onDeleteForever, onEmptyTrash }: T
           <h2>Trash ({notes.length})</h2>
         </div>
         {notes.length > 0 && (
-          <button type="button" className="btn btn-danger-outline" onClick={onEmptyTrash}>
-            Empty Trash
-          </button>
+          confirmEmpty ? (
+            <div className="sync-row">
+              <button
+                type="button"
+                className="btn btn-danger-outline"
+                onClick={() => {
+                  onEmptyTrash();
+                  setConfirmEmpty(false);
+                }}
+              >
+                Confirm Empty
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirmEmpty(false)}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmEmpty(true)}>
+              Empty Trash
+            </button>
+          )
         )}
       </div>
 
@@ -31,7 +52,7 @@ export function TrashView({ notes, onRestore, onDeleteForever, onEmptyTrash }: T
             <article key={n.id} className="trash-row">
               <div>
                 <span className="folder-tag">{n.folder}</span>
-                <h3>{n.title}</h3>
+                <h3>{n.title || 'Untitled'}</h3>
                 <p className="trash-snippet">{n.body.slice(0, 140) || 'Empty note'}</p>
                 <span className="meta-label">
                   Trashed {n.trashedAt ? formatRelativeTime(n.trashedAt) : 'recently'}

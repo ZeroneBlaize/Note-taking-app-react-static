@@ -33,6 +33,7 @@ interface SyncDialogProps {
   folderName: string | null;
   notes: readonly NoteItem[];
   selectedNote: NoteItem | null;
+  initialFirebaseSession?: FirebaseSession | null;
   onClose: () => void;
   onReplaceNotes: (next: NoteItem[], toastText: string) => void;
   onConnectFolder: () => Promise<void>;
@@ -49,6 +50,7 @@ export function SyncDialog({
   folderName,
   notes,
   selectedNote,
+  initialFirebaseSession = null,
   onClose,
   onReplaceNotes,
   onConnectFolder,
@@ -82,7 +84,11 @@ export function SyncDialog({
   const [fbPassphrase, setFbPassphrase] = useState('');
   const [fbRemember, setFbRemember] = useState(initialFb.current.rememberConfig);
   const [fbLastSynced, setFbLastSynced] = useState<number | null>(initialFb.current.lastSyncedAt);
-  const [fbSession, setFbSession] = useState<FirebaseSession | null>(null);
+  const [fbSession, setFbSession] = useState<FirebaseSession | null>(initialFirebaseSession);
+
+  useEffect(() => {
+    if (initialFirebaseSession) setFbSession(initialFirebaseSession);
+  }, [initialFirebaseSession]);
 
   // GitHub Gist state
   const [gistToken, setGistToken] = useState(initialGist.current.token);

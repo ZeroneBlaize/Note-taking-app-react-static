@@ -1,6 +1,6 @@
-import { useRef } from 'react';
 import { FOLDERS } from '../lib/notesUtils';
-import type { NavView, NoteFolder, ThemeMode } from '../types';
+import { PALETTES, type PaletteId } from '../lib/theme';
+import type { NavView, NoteFolder } from '../types';
 
 interface SidebarProps {
   open: boolean;
@@ -11,18 +11,12 @@ interface SidebarProps {
   openTaskCount: number;
   trashCount: number;
   tags: Array<{ tag: string; count: number }>;
-  theme: ThemeMode;
-  storageLabel: string;
+  palette: PaletteId;
   onSelectView: (view: NavView) => void;
   onSelectTag: (tag: string) => void;
   onNewNote: () => void;
   onOpenDaily: () => void;
   onOpenPalette: () => void;
-  onOpenSync: () => void;
-  onImportFiles: (files: FileList | null) => void;
-  onExportAllMd: () => void;
-  onExportAllJson: () => void;
-  onCycleTheme: () => void;
   onCloseMobile: () => void;
 }
 
@@ -35,34 +29,25 @@ export function Sidebar({
   openTaskCount,
   trashCount,
   tags,
-  theme,
-  storageLabel,
+  palette,
   onSelectView,
   onSelectTag,
   onNewNote,
   onOpenDaily,
   onOpenPalette,
-  onOpenSync,
-  onImportFiles,
-  onExportAllMd,
-  onExportAllJson,
-  onCycleTheme,
   onCloseMobile,
 }: SidebarProps) {
-  const fileRef = useRef<HTMLInputElement>(null);
-
   const selectViewAndClose = (v: NavView) => {
     onSelectView(v);
     onCloseMobile();
   };
 
+  const activeSwatch = PALETTES.find((p) => p.id === palette)?.swatch ?? '#27272a';
+
   return (
     <aside className={`sidebar${open ? ' open' : ''}`} aria-label="Workspace navigation">
       <div className="sidebar-brand">
-        <div>
-          <p className="eyebrow">LOCAL-FIRST</p>
-          <h1>Folio Notes</h1>
-        </div>
+        <h1>Folio</h1>
         <button
           type="button"
           className="icon-btn mobile-only"
@@ -77,26 +62,25 @@ export function Sidebar({
 
       <div className="sidebar-actions">
         <button type="button" className="btn btn-primary full" onClick={() => { onNewNote(); onCloseMobile(); }}>
-          + New Note
+          + New
         </button>
         <div className="sidebar-action-row">
           <button type="button" className="btn full" onClick={() => { onOpenDaily(); onCloseMobile(); }}>
             Today
           </button>
           <button type="button" className="btn full" onClick={onOpenPalette} aria-label="Open command palette">
-            Jump ⌘K
+            Jump
           </button>
         </div>
       </div>
 
       <nav className="nav-section" aria-label="Views">
-        <p className="nav-label">WORKSPACE</p>
         <button
           type="button"
           className={`nav-item${activeView === 'all' && !activeTag ? ' active' : ''}`}
           onClick={() => selectViewAndClose('all')}
         >
-          <span>All Notes</span>
+          <span>Notes</span>
           <span className="nav-count">{totalActiveCount}</span>
         </button>
         <button
@@ -104,7 +88,7 @@ export function Sidebar({
           className={`nav-item${activeView === 'tasks' ? ' active' : ''}`}
           onClick={() => selectViewAndClose('tasks')}
         >
-          <span>Open Tasks</span>
+          <span>Tasks</span>
           <span className="nav-count">{openTaskCount}</span>
         </button>
         <button
@@ -133,17 +117,24 @@ export function Sidebar({
       </nav>
 
       {tags.length > 0 && (
-        <div className="nav-section tags-section">
-          <div className="nav-label-row">
-            <p className="nav-label">TAGS</p>
+        <details className="sidebar-tags" open={Boolean(activeTag)}>
+          <summary>
+            <span>TAGS ({tags.length})</span>
             {activeTag && (
-              <button type="button" className="btn-link tiny" onClick={() => onSelectTag('')}>
+              <button
+                type="button"
+                className="btn-link tiny"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSelectTag('');
+                }}
+              >
                 Clear
               </button>
             )}
-          </div>
+          </summary>
           <div className="tag-cloud">
-            {tags.map(({ tag, count }) => (
+            {tags.map(({ tag }) => (
               <button
                 key={tag}
                 type="button"
@@ -153,42 +144,25 @@ export function Sidebar({
                   onCloseMobile();
                 }}
               >
-                #{tag} <span>{count}</span>
+                #{tag}
               </button>
             ))}
           </div>
-        </div>
+        </details>
       )}
 
       <div className="sidebar-footer">
-        <button type="button" className="btn full sync-trigger" onClick={() => { onOpenSync(); onCloseMobile(); }}>
-          <span>Storage &amp; Sync</span>
-          <span className="nav-count">{storageLabel}</span>
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain"
-          multiple
-          hidden
-          onChange={(e) => {
-            onImportFiles(e.target.files);
-            e.target.value = '';
-          }}
-        />
-        <button type="button" className="btn full" onClick={() => fileRef.current?.click()}>
-          Import .md / .json
-        </button>
-        <div className="sidebar-action-row">
-          <button type="button" className="btn full" onClick={onExportAllMd}>
-            Export .md
-          </button>
-          <button type="button" className="btn full" onClick={onExportAllJson}>
-            Export .json
-          </button>
-        </div>
-        <button type="button" className="btn-ghost theme-btn" onClick={onCycleTheme}>
-          Theme: {theme[0].toUpperCase() + theme.slice(1)}
+        <button
+          type="button"
+          className={`nav-item${activeView === 'settings' ? ' active' : ''}`}
+          onClick={() => selectViewAndClose('settings')}
+        >
+          <span>Settings</span>
+          <span
+            className="palette-dot"
+            style={{ background: activeSwatch }}
+            aria-hidden="true"
+          />
         </button>
       </div>
     </aside>

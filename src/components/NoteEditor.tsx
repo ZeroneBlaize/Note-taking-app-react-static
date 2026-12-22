@@ -25,6 +25,8 @@ interface NoteEditorProps {
   allTitles: readonly string[];
   allTags: readonly string[];
   storageLabel: string;
+  focusMode: boolean;
+  onToggleFocus: () => void;
   onChangeMode: (mode: EditorMode) => void;
   onUpdate: (id: string, patch: Partial<Pick<NoteItem, 'title' | 'body' | 'folder' | 'pinned'>>) => void;
   onToggleTask: (id: string, lineIndex: number) => void;
@@ -37,13 +39,13 @@ interface NoteEditorProps {
   onBackMobile: () => void;
 }
 
-const SNIPPETS: Array<{ label: string; before: string; after?: string; placeholder?: string }> = [
-  { label: 'H2', before: '## ', placeholder: 'Heading' },
+const SNIPPETS: Array<{ label: string; before: string; after?: string; placeholder?: string; block?: boolean }> = [
+  { label: 'H2', before: '## ', placeholder: 'Heading', block: true },
   { label: 'Bold', before: '**', after: '**', placeholder: 'bold' },
   { label: 'Italic', before: '*', after: '*', placeholder: 'italic' },
   { label: 'Code', before: '`', after: '`', placeholder: 'code' },
-  { label: 'Task', before: '- [ ] ', placeholder: 'To-do item' },
-  { label: 'Quote', before: '> ', placeholder: 'Quote' },
+  { label: 'Task', before: '- [ ] ', placeholder: 'To-do item', block: true },
+  { label: 'Quote', before: '> ', placeholder: 'Quote', block: true },
   { label: 'Link', before: '[[', after: ']]', placeholder: 'Note Title' },
   { label: '#Tag', before: '#', placeholder: 'tag' },
 ];
@@ -56,6 +58,8 @@ export function NoteEditor({
   allTitles,
   allTags,
   storageLabel,
+  focusMode,
+  onToggleFocus,
   onChangeMode,
   onUpdate,
   onToggleTask,
@@ -72,6 +76,7 @@ export function NoteEditor({
   const templates = useMemo(() => getTemplates(), []);
   const [acTrigger, setAcTrigger] = useState<AutocompleteTrigger | null>(null);
   const [acIndex, setAcIndex] = useState(0);
+  const [showFormatBar, setShowFormatBar] = useState(false);
 
   const stats = useMemo(() => computeNoteStats(note.body), [note.body]);
   const noteTags = useMemo(() => extractTags(`${note.title}\n${note.body}`), [note.title, note.body]);
@@ -117,7 +122,7 @@ export function NoteEditor({
     onUpdate(note.id, { body: nextBody });
   }
 
-  function insertSnippet(before: string, after = '', placeholder = '') {
+  function insertSnippet(before: string, after = '', placeholder = '', block = false) {
     const el = textareaRef.current;
     if (!el) {
       const sep = note.body && !note.body.endsWith('\n') ? '\n' : '';
@@ -126,9 +131,31 @@ export function NoteEditor({
     }
     const start = el.selectionStart;
     const end = el.selectionEnd;
+    if (block) {
+      const lineStart = note.body.lastIndexOf('\n', start - 1) + 1;
+      const lineEndIdx = note.body.indexOf('\n', end);
+      const lineEnd = lineEndIdx === -1 ? note.body.length : lineEndIdx;
+      const currentLine = note.body.slice(lineStart, lineEnd);
+      const alreadyBlock = /^(?:## |### |# |[-*]\s+\[[ xX]\]\s*|[-*]\s+|>\s+)/.test(currentLine);
+      if (alreadyBlock) {
+        const insert = `\n${before}${placeholder}`;
+        const nextBody = `${note.body.slice(0, lineEnd)}${insert}${note.body.slice(lineEnd)}`;
+        const selStart = lineEnd + 1 + before.length;
+        applyEdit(nextBody, selStart, selStart + placeholder.length);
+        return;
+      }
+      const selected = note.body.slice(start, end) || placeholder;
+      const needsLeadNewline = start > 0 && note.body[start - 1] !== '\n';
+      const lead = needsLeadNewline ? '\n' : '';
+      const nextBody = `${note.body.slice(0, start)}${lead}${before}${selected}${after}${note.body.slice(end)}`;
+      const selStart = start + lead.length + before.length;
+      applyEdit(nextBody, selStart, selStart + selected.length);
+      return;
+    }
     const selected = note.body.slice(start, end) || placeholder;
     const nextBody = `${note.body.slice(0, start)}${before}${selected}${after}${note.body.slice(end)}`;
-    applyEdit(nextBody, start + before.length, start + before.length + selected.length);
+    const selStart = start + before.length;
+    applyEdit(nextBody, selStart, selStart + selected.length);
   }
 
   function acceptSuggestion(value: string) {
@@ -252,6 +279,25 @@ export function NoteEditor({
         </div>
 
         <div className="editor-topbar-right">
+          <button
+            type="button"
+            className={`btn desktop-only${focusMode ? ' btn-accent-active' : ''}`}
+            aria-pressed={focusMode}
+            onClick={onToggleFocus}
+          >
+            {focusMode ? 'Exit Focus' : 'Focus'}
+          </button>
+          {mode !== 'preview' && (
+            <button
+              type="button"
+              className={`btn${showFormatBar ? ' btn-accent-active' : ''}`}
+              aria-pressed={showFormatBar}
+              aria-label="Toggle formatting bar"
+              onClick={() => setShowFormatBar((v) => !v)}
+            >
+              Aa
+            </button>
+          )}
           <select
             className="editor-select"
             aria-label="New note from template"
@@ -303,14 +349,14 @@ export function NoteEditor({
         onChange={(e) => onUpdate(note.id, { title: e.target.value })}
       />
 
-      {mode !== 'preview' && (
+      {mode !== 'preview' && showFormatBar && (
         <div className="format-strip" role="toolbar" aria-label="Markdown formatting">
           {SNIPPETS.map((s) => (
             <button
               key={s.label}
               type="button"
               className="fmt-btn"
-              onClick={() => insertSnippet(s.before, s.after, s.placeholder)}
+              onClick={() => insertSnippet(s.before, s.after, s.placeholder, s.block)}
             >
               {s.label}
             </button>

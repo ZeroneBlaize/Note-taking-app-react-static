@@ -1,6 +1,6 @@
 export type NoteFolder = 'Work' | 'Research' | 'Ideas' | 'Personal';
 
-export type NavView = 'all' | 'tasks' | 'trash' | NoteFolder;
+export type NavView = 'all' | 'tasks' | 'trash' | 'settings' | NoteFolder;
 
 export type EditorMode = 'write' | 'split' | 'preview';
 

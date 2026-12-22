@@ -6,10 +6,16 @@
     <meta name="color-scheme" content="light dark" />
     <script>
       try {
-        const stored = localStorage.getItem('folio.theme.v1');
-        if (stored === 'light' || stored === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = stored;
-          document.documentElement.setAttribute('data-theme', stored);
+        const storedTheme = localStorage.getItem('folio.theme.v1');
+        if (storedTheme === 'light' || storedTheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = storedTheme;
+          document.documentElement.setAttribute('data-theme', storedTheme);
+        }
+        const storedPalette = localStorage.getItem('folio.palette.v1');
+        if (['slate', 'indigo', 'forest', 'ocean', 'amber', 'rose'].includes(storedPalette)) {
+          document.documentElement.setAttribute('data-palette', storedPalette);
+        } else {
+          document.documentElement.setAttribute('data-palette', 'slate');
         }
       } catch {}
     </script>
